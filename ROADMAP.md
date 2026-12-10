@@ -77,7 +77,7 @@ español primero, enfoque tipo Baldor, y explicar **el porqué** de cada paso.
 - [x] Enrutar `derivar …`, `diferenciar …` e `integrar …` desde el despachador; aceptar `respecto a x` y `dx`
 - [x] Añadir ejemplos y nivel de Cálculo a la web MatrixOps
 - [ ] Ampliar reglas de derivación/integración para funciones especiales y expresiones que SymPy no pueda resolver con el método manual
-- [ ] Añadir pruebas específicas para cálculo y validación cruzada con SymPy
+- [x] Añadir pruebas específicas para cálculo y validación cruzada con SymPy (`tests/test_calculo.py`)
 
 ### Extras pendientes de álgebra
 - [ ] Ecuaciones con fracciones algebraicas y ecuaciones con radicales

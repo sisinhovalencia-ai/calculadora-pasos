@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 
 from .errores import ErrorDeEntrada, ErrorMatematico
-from .formulas import _a_sympy
+from .arbol import BinOp, Cociente, Frac, Mixto, Neg, Num, Paren, Porc, Raiz, Var
 from .parser import parsear
 from .pasos import Paso, Solucion
 
@@ -59,27 +59,83 @@ def _leer_expresion(texto: str, simbolos: dict):
     preparado = _normalizar_funciones(texto, simbolos)
     arbol, _ = parsear(preparado, variables=True)
     variables = {}
-    expresion = _a_sympy(arbol, variables)
+    expresion = _a_sympy_calculo(arbol, variables, sp)
     reemplazos = {variables[n]: valor for n, valor in simbolos.items() if n in variables}
     return sp.sympify(expresion).subs(reemplazos, simultaneous=True)
 
 
-def _extraer(texto: str, operacion: str):
+def _a_sympy_calculo(nodo, simbolos: dict, sp):
+    """Convierte el árbol aritmético permitiendo potencias generales de cálculo."""
+    if isinstance(nodo, Num):
+        return sp.Rational(nodo.valor.numerator, nodo.valor.denominator)
+    if isinstance(nodo, Frac):
+        if nodo.den == 0:
+            raise ErrorMatematico("No se puede dividir entre cero.")
+        return sp.Rational(nodo.num, nodo.den)
+    if isinstance(nodo, Porc):
+        return sp.Rational(nodo.valor.numerator, nodo.valor.denominator) / 100
+    if isinstance(nodo, Mixto):
+        if nodo.den == 0:
+            raise ErrorMatematico("No se puede dividir entre cero.")
+        return sp.Integer(nodo.ent) + sp.Rational(nodo.num, nodo.den)
+    if isinstance(nodo, Var):
+        return sp.pi if nodo.nombre == "π" else simbolos.setdefault(nodo.nombre, sp.Symbol(nodo.nombre))
+    if isinstance(nodo, (Paren, Neg, Raiz)):
+        contenido = _a_sympy_calculo(nodo.hijo, simbolos, sp)
+        if isinstance(nodo, Paren):
+            return contenido
+        if isinstance(nodo, Neg):
+            return -contenido
+        return sp.real_root(contenido, nodo.indice) if nodo.indice % 2 else sp.Pow(contenido, sp.Rational(1, nodo.indice))
+    if isinstance(nodo, Cociente):
+        numerador = _a_sympy_calculo(nodo.num, simbolos, sp)
+        denominador = _a_sympy_calculo(nodo.den, simbolos, sp)
+        if denominador == 0:
+            raise ErrorMatematico("No se puede dividir entre cero.")
+        return numerador / denominador
+    izquierda = _a_sympy_calculo(nodo.izq, simbolos, sp)
+    derecha = _a_sympy_calculo(nodo.der, simbolos, sp)
+    if nodo.op == "+":
+        return izquierda + derecha
+    if nodo.op == "-":
+        return izquierda - derecha
+    if nodo.op == "*":
+        return izquierda * derecha
+    if nodo.op == "/":
+        if derecha == 0:
+            raise ErrorMatematico("No se puede dividir entre cero.")
+        return izquierda / derecha
+    if nodo.op == "^":
+        if izquierda == 0 and derecha == 0:
+            raise ErrorMatematico("0 elevado a 0 no está definido.")
+        return sp.Pow(izquierda, derecha)
+    raise ErrorMatematico("No reconozco ese operador en la expresión de cálculo.")
+
+
+def _extraer(texto: str, operacion: str, variable_solicitada: str | None = None):
     if not isinstance(texto, str) or not texto.strip():
         raise ErrorDeEntrada(f"Escribe una expresión después de «{operacion}».")
     fuente = texto.strip()
     prefijo = re.match(r"^(?:derivar|derivada|diferenciar|integrar|integral)\b\s*", fuente, re.IGNORECASE)
     if prefijo:
         fuente = fuente[prefijo.end():]
-    variable = None
+    variable = variable_solicitada
+    if variable is not None and (len(variable) != 1 or not variable.isalpha()):
+        raise ErrorDeEntrada("Indica una sola letra como variable, por ejemplo «x».")
     m = re.search(r"\s+(?:con\s+)?respecto\s+(?:a|de)\s+([A-Za-z])\s*$", fuente, re.IGNORECASE)
     if m:
-        variable = m.group(1)
+        variable_en_texto = m.group(1)
+        if variable is not None and variable != variable_en_texto:
+            raise ErrorDeEntrada(f"La variable indicada ({variable}) no coincide con la del ejercicio ({variable_en_texto}).")
+        variable = variable_en_texto
         fuente = fuente[:m.start()].strip()
     elif operacion == "integrar":
         m = re.search(r"\s+d([A-Za-z])\s*$", fuente)
         if m:
-            variable = m.group(1)
+            variable_en_texto = m.group(1)
+            if variable is not None and variable != variable_en_texto:
+                raise ErrorDeEntrada(f"La variable indicada ({variable}) no coincide con la del ejercicio ({variable_en_texto}).")
+            variable = variable_en_texto
             fuente = fuente[:m.start()].strip()
     if not fuente:
         raise ErrorDeEntrada("Escribe la expresión que quieres resolver.")
@@ -141,9 +197,9 @@ def _regla_derivada(expr, x, sp) -> tuple[str, str, str]:
             "Las reglas básicas permiten obtener la razón de cambio de esta expresión.")
 
 
-def resolver_derivada(texto: str) -> Solucion:
+def resolver_derivada(texto: str, variable: str | None = None) -> Solucion:
     import sympy as sp
-    fuente, expr, x = _extraer(texto, "derivar")
+    fuente, expr, x = _extraer(texto, "derivar", variable)
     resultado = sp.simplify(sp.diff(expr, x))
     terminos = list(sp.Add.make_args(expr)) if expr.is_Add else [expr]
     pasos = []
@@ -208,11 +264,11 @@ def _reglas_integral(regla, pasos: list, sp, maximo: int = 12) -> None:
             _reglas_integral(hijo, pasos, sp, maximo)
 
 
-def resolver_integral(texto: str) -> Solucion:
+def resolver_integral(texto: str, variable: str | None = None) -> Solucion:
     import sympy as sp
     from sympy.integrals.manualintegrate import integral_steps, manualintegrate
 
-    fuente, expr, x = _extraer(texto, "integrar")
+    fuente, expr, x = _extraer(texto, "integrar", variable)
     try:
         regla = integral_steps(expr, x)
         primitiva = manualintegrate(expr, x)
