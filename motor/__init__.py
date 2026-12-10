@@ -42,6 +42,12 @@ def resolver_ejercicio(texto: str) -> "Solucion":
         return resolver_sistema(texto)
     if texto is not None and re.search(r"\bdespejar\b", texto, re.IGNORECASE):
         return resolver_formula(texto)
+    if texto is not None and re.match(r"\s*(?:derivar|derivada|diferenciar)\b", texto, re.IGNORECASE):
+        from .calculo import resolver_derivada
+        return resolver_derivada(texto)
+    if texto is not None and re.match(r"\s*(?:integrar|integral)\b", texto, re.IGNORECASE):
+        from .calculo import resolver_integral
+        return resolver_integral(texto)
     if texto is not None and "=" in texto and es_cuadratica(texto):
         return resolver_cuadratica(texto)
     if texto is not None and any(c in texto for c in "=<>≤≥"):
@@ -80,5 +86,15 @@ def _algebra(comando, resto: str, entrada: str) -> "Solucion":
 
 __all__ = ["resolver", "resolver_columnas", "resolver_ecuacion", "resolver_formula", "resolver_factorizacion",
            "resolver_fraccion", "resolver_polinomio", "resolver_radicales", "resolver_cuadratica",
-           "es_cuadratica", "resolver_sistema", "resolver_ejercicio", "Paso", "Solucion",
+           "es_cuadratica", "resolver_sistema", "resolver_ejercicio", "resolver_derivada", "resolver_integral", "Paso", "Solucion",
            "ErrorMotor", "ErrorDeEntrada", "ErrorMatematico"]
+
+
+def resolver_derivada(texto: str) -> "Solucion":
+    from .calculo import resolver_derivada as _resolver
+    return _resolver(texto)
+
+
+def resolver_integral(texto: str) -> "Solucion":
+    from .calculo import resolver_integral as _resolver
+    return _resolver(texto)

@@ -35,6 +35,8 @@ python cli.py "−2x + 1 ≥ 7"             # desigualdades: <  >  ≤  ≥  (ta
 python cli.py "despejar t en v = d/t"   # despejar una letra de una fórmula
 python cli.py "despejar r en A = πr²"    # despeje cuadrático: devuelve ambas raíces
 python cli.py "2x + y = 5; x − y = 1"    # sistema lineal 2×2
+python cli.py "derivar x^3 + 2x respecto a x" # derivada paso a paso
+python cli.py "integrar 3x^2 + 2x + 1 dx"   # integral indefinida paso a paso
 python cli.py                            # modo interactivo
 ```
 
@@ -44,7 +46,7 @@ Pruebas (necesita `pip install -r requirements-dev.txt`):
 python -m pytest
 ```
 
-El motor de **aritmética, columnas, ecuaciones y desigualdades** no depende de ninguna librería (solo Python 3.10+). El **álgebra** (fórmulas, polinomios, factorización, fracciones algebraicas y radicales) usa SymPy, que se carga solo cuando se usa. La web usa NiceGUI y latex2mathml.
+El motor de **aritmética, columnas, ecuaciones y desigualdades** no depende de ninguna librería (solo Python 3.10+). El **álgebra** (fórmulas, polinomios, factorización, fracciones algebraicas y radicales) y el **cálculo** usan SymPy, que se carga solo cuando se necesitan. La web usa NiceGUI y latex2mathml.
 
 ## Cómo está organizado
 
@@ -67,6 +69,7 @@ motor/
   factorizacion.py  factorización por casos (factor común, diferencias de cuadrados, trinomios, agrupación, cubos)
   fracciones_alg.py fracciones algebraicas: simplificar, sumar, restar, multiplicar, dividir (con restricciones x ≠ …)
   radicales.py   radicales con números: √12 = 2√3, operar, racionalizar, exponentes fraccionarios
+  calculo.py     derivadas con diff e integrales manuales con integral_steps/manualintegrate de SymPy
 web/
   app.py         la página (solo dibuja una `Solucion`; no sabe de matemática)
   estilos.py     colores y diseño (hoja de cuaderno cuadriculado); modo oscuro automático
@@ -175,7 +178,7 @@ se lee la igualdad al revés.
 ## La pantalla: dos pestañas y niveles
 
 **Calculadora** es la pantalla de siempre: escribes lo que quieras y ella decide sola qué hacer (no hay que cambiar de modo).
-El selector **Nivel** (Todo · Básica · Ecuaciones · Álgebra) solo cambia qué **teclas y ejemplos** se ven, para no abrumar a quien
+El selector **Nivel** (Todo · Básica · Ecuaciones · Álgebra · Cálculo) solo cambia qué **teclas y ejemplos** se ven, para no abrumar a quien
 empieza: en «Básica» ves lo de aritmética; «Ecuaciones» agrega `x = < > ≤ ≥ despejar`; «Álgebra» agrega `² ³ factorizar
 desarrollar simplificar`. Escribir a mano cualquier cosa funciona en todos los niveles.
 
@@ -195,6 +198,22 @@ El motor resuelve ecuaciones cuadráticas con factorización cuando es posible y
 cada raíz en la igualdad original. Para sistemas escribe dos ecuaciones separadas por `;` o por un salto de línea, por ejemplo
 `2x + y = 5; x − y = 1`. Se explican las operaciones de eliminación, se detectan soluciones únicas, infinitas o inexistentes y
 se comprueba la solución única en ambas ecuaciones. La interfaz incluye ejemplos de los dos tipos.
+
+## Etapa 5: cálculo diferencial e integral
+
+Escribe un comando explícito para que el despachador active el solucionador de cálculo:
+
+```text
+derivar x^3 + 2x respecto a x
+derivar sin(x) respecto a x
+integrar 3x^2 + 2x + 1 respecto a x
+integrar cos(x) dx
+```
+
+Las derivadas se calculan con `diff` y las integrales con `manualintegrate` de SymPy; `integral_steps` aporta las reglas
+que se explican en pantalla. El resultado se comprueba simbólicamente (derivando la primitiva en una integral).
+Si la expresión tiene varias variables, hay que indicar la variable. El módulo cubre funciones elementales que el método
+manual reconoce; todavía no incluye integrales definidas, límites ni series.
 
 ## Álgebra (Etapa 3, tipo Baldor)
 
@@ -338,3 +357,4 @@ Una sola operación entre números positivos (con decimales): `4567 + 289`, `905
 - Las fracciones se escriben con la barra (`1/2`); una entrada visual con numerador sobre denominador vendrá más adelante.
 - Fracciones con numerador o denominador que no sean enteros escritos (por ejemplo `(1+1)/4`) se tratan como divisiones normales.
 - Números gigantes (más de ~4000 cifras) se rechazan para no colgar ni romper la pantalla.
+- Cálculo: se resuelven derivadas e integrales indefinidas de una variable; no se admiten límites, integrales definidas ni series. Si SymPy no encuentra una primitiva con `manualintegrate`, se informa que esa regla aún no está disponible.

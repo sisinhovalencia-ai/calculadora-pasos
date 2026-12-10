@@ -70,10 +70,26 @@ español primero, enfoque tipo Baldor, y explicar **el porqué** de cada paso.
 - [x] Actualizar README y preparar versión consolidada
 - [ ] Publicar los cambios en GitHub y Render
 - [ ] Revisar en un teléfono físico y en Safari/Firefox
-### Etapa 5 — Derivadas e integrales
+### Etapa 5 — Cálculo diferencial e integral
+- [x] Derivar expresiones de una variable con `diff` y pasos explicados (potencias, sumas, constantes, productos y funciones comunes)
+- [x] Integrar expresiones elementales de una variable con `manualintegrate` y reglas didácticas de `integral_steps`
+- [x] Comprobar derivadas y primitivas simbólicamente antes de mostrar el resultado
+- [x] Enrutar `derivar …`, `diferenciar …` e `integrar …` desde el despachador; aceptar `respecto a x` y `dx`
+- [x] Añadir ejemplos y nivel de Cálculo a la web MatrixOps
+- [ ] Ampliar reglas de derivación/integración para funciones especiales y expresiones que SymPy no pueda resolver con el método manual
+- [ ] Añadir pruebas específicas para cálculo y validación cruzada con SymPy
+
+### Extras pendientes de álgebra
+- [ ] Ecuaciones con fracciones algebraicas y ecuaciones con radicales
+- [ ] División formal de polinomios (división larga y Ruffini)
+
+### Mejoras pedagógicas futuras
+- [ ] Botón para copiar el enlace directo del ejercicio (`/?q=...`)
+- [ ] Vista limpia para imprimir o guardar en PDF
+- [ ] Modo de práctica con ejercicios similares y pasos ocultos inicialmente
+
 ### Más adelante
-- [ ] Reconocimiento por foto (pieza aparte y difícil)
-- [ ] Modo práctica: generar ejercicios parecidos para que el estudiante intente solo
+- [ ] Reconocimiento de ejercicios mediante cámara o foto (fase tardía)
 - [ ] Publicar (hosting, cuentas, límites de uso)
 - [ ] Revisar la interfaz en celular real y en Safari/Firefox (solo se revisó con Chromium)
 

@@ -60,9 +60,12 @@ EJEMPLOS_FACTORIZAR = ["factorizar x² − 9", "factorizar x² + 5x + 6", "facto
                        "factorizar ax + ay + bx + by", "factorizar x³ − 8"]
 EJEMPLOS_FRACCIONES = ["(x² − 9)/(x − 3)", "1/(x − 1) + 1/(x + 1)", "(x² − 4)/(x + 1) · (x + 1)/(x − 2)"]
 EJEMPLOS_RAICES = ["√12", "√50 + √8", "1/√2", "3/(2 + √5)", "8^(1/3)"]
+EJEMPLOS_CALCULO = ["derivar x^3 + 2x respecto a x", "derivar sin(x) respecto a x",
+                    "integrar 3x^2 + 2x + 1 respecto a x", "integrar cos(x) dx",
+                    "integrar x*exp(x) dx"]
 COMANDOS = ("factorizar", "desarrollar", "simplificar")
 # Nivel de la calculadora: qué teclas y ejemplos se ven. «Todo» muestra todo (es lo normal).
-NIVELES = {"Todo": 9, "Básica": 1, "Ecuaciones": 2, "Álgebra": 3}
+NIVELES = {"Todo": 9, "Básica": 1, "Ecuaciones": 2, "Álgebra": 3, "Cálculo": 4}
 NIVEL_DE_TECLA = {"x": 2, "=": 2, "<": 2, ">": 2, "≤": 2, "≥": 2, "despejar": 2,
                   "²": 3, "³": 3, "simplificar": 3, "factorizar": 3, "desarrollar": 3}
 TIEMPO_MAXIMO = 20        # segundos que se espera una solución antes de decir «tarda demasiado»
@@ -70,7 +73,7 @@ EJEMPLOS_COLUMNAS = ["4567 + 289", "905 − 267", "123 × 45", "7845 ÷ 12"]
 SUGERENCIAS = list(dict.fromkeys([
     "x + 3 = 8", *EJEMPLOS, *EJEMPLOS_ECUACIONES, *EJEMPLOS_SISTEMAS,
     *EJEMPLOS_DESIGUALDADES, *EJEMPLOS_ALGEBRA, *EJEMPLOS_FACTORIZAR,
-    *EJEMPLOS_FRACCIONES, *EJEMPLOS_RAICES,
+    *EJEMPLOS_FRACCIONES, *EJEMPLOS_RAICES, *EJEMPLOS_CALCULO,
     "despejar h en v = √(2*g*h)",
 ]))
 
@@ -650,8 +653,9 @@ async def inicio(q: str = "") -> None:
     def ir_a_formulas() -> None:
         pestanas.value = pestana_formulas
 
-    def avisar_calculo() -> None:
-        ui.notify("En una próxima etapa llegarán los módulos de derivadas e integrales.", type="info", timeout=3500)
+    def ir_a_calculo() -> None:
+        pestanas.value = pestana_calculadora
+        elegir_nivel("Cálculo")
 
     def pulsar(tecla: str) -> None:
         actual = entrada.value or ""
@@ -717,9 +721,9 @@ async def inicio(q: str = "") -> None:
                     (ui.label("Física · fórmulas").classes("modulo-chip cursor-pointer")
                      .props('role="button" tabindex="0"').on("click", ir_a_formulas)
                      .on("keydown.enter", ir_a_formulas).on("keydown.space", ir_a_formulas))
-                    (ui.label("Cálculo · próximamente").classes("modulo-chip futuro cursor-pointer")
-                     .props('role="button" tabindex="0"').on("click", avisar_calculo)
-                     .on("keydown.enter", avisar_calculo).on("keydown.space", avisar_calculo))
+                    (ui.label("Cálculo").classes("modulo-chip cursor-pointer")
+                     .props('role="button" tabindex="0"').on("click", ir_a_calculo)
+                     .on("keydown.enter", ir_a_calculo).on("keydown.space", ir_a_calculo))
                 _html('<h3>Estructura de una expresión</h3>')
                 with ui.element("div").classes("arbol arbol-clickable cursor-pointer").props(
                         'role="button" tabindex="0" aria-label="Ejemplo interactivo de la expresión (2 + 3) por 4"') \
@@ -797,6 +801,7 @@ async def inicio(q: str = "") -> None:
                         filas_nivel.append((fila_ejemplos("Factorizar:", EJEMPLOS_FACTORIZAR, usar_ejemplo), 3))
                         filas_nivel.append((fila_ejemplos("Fracciones:", EJEMPLOS_FRACCIONES, usar_ejemplo), 3))
                         filas_nivel.append((fila_ejemplos("Raíces:", EJEMPLOS_RAICES, usar_ejemplo), 3))
+                        filas_nivel.append((fila_ejemplos("Cálculo:", EJEMPLOS_CALCULO, usar_ejemplo), 4))
                         filas_nivel.append((fila_ejemplos("A mano:", EJEMPLOS_COLUMNAS,
                                                           lambda t: usar_ejemplo(t, columnas=True)), 1))
 
