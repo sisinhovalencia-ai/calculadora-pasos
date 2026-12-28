@@ -487,6 +487,15 @@ body, body.body--light, body.body--dark {
 .practica-titulo { color: var(--navy); font: 700 1.2rem 'Montserrat', sans-serif; }
 .practica-texto { color: var(--suave); font: 400 .9rem/1.45 'Inter', sans-serif; }
 .practica-tema, .practica-respuesta { width: min(100%, 420px); }
+.practica-respuesta .q-field__control { background: #FFFFFF; }
+.practica-respuesta .q-field__native {
+  color: #142B4A !important;
+  -webkit-text-fill-color: #142B4A !important;
+  caret-color: #102C52;
+  font-size: 1.15rem;
+}
+.practica-respuesta .q-field__label { color: #53677E; }
+.practica-respuesta.q-field--focused .q-field__label { color: #102C52; }
 .practica-ejercicio { width: 100%; padding: 16px; border: 1px solid var(--linea); border-left: 4px solid var(--gold); border-radius: 10px; background: #F8F6F0; color: var(--navy); font: 600 1.25rem/1.5 'Cambria Math', Georgia, serif; overflow-wrap: anywhere; }
 .practica-acciones { gap: 8px; flex-wrap: wrap; }
 .practica-mensaje, .practica-pista { line-height: 1.45; }
