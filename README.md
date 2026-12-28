@@ -23,6 +23,42 @@ python main.py                    # y abre http://localhost:8000
 
 También acepta un ejercicio en la dirección: `http://localhost:8000/?q=1/2+1/3`
 
+Después de resolver un ejercicio, **Copiar enlace** copia su dirección completa.
+Al abrirla se carga y resuelve el ejercicio. Si el navegador bloquea el acceso al
+portapapeles, se ofrece el enlace para copiarlo manualmente.
+
+En cálculo, los pasos de producto y cadena muestran los factores o funciones
+interiores y sus derivadas. Las integrales por sustitución y por partes muestran
+el cambio de variable o la elección de diferenciales cuando corresponde.
+
+### Álgebra y cálculo ampliados
+
+En la calculadora se pueden escribir estos ejercicios
+
+```text
+dividir (x^3 - 1) entre (x - 1)
+ruffini (x^3 + 2x + 1) entre (x + 2)
+1/(x - 1) + 1/(x + 1) = 1
+√(x + 1) = x - 1
+derivar 3 veces x^4 respecto a x
+integrar de 0 a 1: x^2 dx
+limite (x^2-1)/(x-1) cuando x tiende a 1
+```
+
+La división admite una variable, coeficientes racionales y grado hasta 12.
+Ruffini requiere un divisor mónico lineal. Las ecuaciones avanzadas se resuelven
+en los reales y las radicales admiten una raíz aislable. Las integrales definidas
+admiten extremos finitos y funciones continuas en el intervalo. Las derivadas
+sucesivas admiten órdenes de 1 a 6. Los límites pueden ser laterales o en infinito.
+
+**Imprimir / PDF** prepara el ejercicio completo, todos los pasos y el resultado.
+En el diálogo del navegador elige la impresora o «Guardar como PDF». El documento
+incluye todos los pasos aunque esté activo «Un paso a la vez».
+
+En pantallas pequeñas las fórmulas largas se desplazan horizontalmente dentro
+de su bloque. Para revisar un teléfono, prueba las fórmulas y el botón de impresión
+en orientación vertical y horizontal.
+
 **En la terminal:**
 
 ```bash
@@ -175,7 +211,17 @@ se lee la igualdad al revés.
 - SymPy se instala con `requirements.txt` pero **solo se carga cuando despejas una fórmula**: arrancar la app y
   resolver aritmética o ecuaciones no lo usa.
 
-## La pantalla: dos pestañas y niveles
+## La pantalla: pestañas y niveles
+
+La pestaña **Práctica** genera ejercicios de aritmética, fracciones, ecuaciones lineales, cuadráticas,
+sistemas, derivadas e integrales. El estudiante escribe su respuesta y pulsa **Comprobar respuesta**.
+Puede consultar una pista, generar otro ejercicio o abrir **Ver solución paso a paso**. Los pasos
+permanecen ocultos al comenzar cada ejercicio. El contador registra los aciertos obtenidos sin ver
+la solución durante la sesión de la página.
+
+Para cuadráticas se escriben las raíces separadas por punto y coma, por ejemplo `2; 3`. Para sistemas se usan
+ambas variables, por ejemplo `x=2; y=3`. Las respuestas de cálculo admiten expresiones como
+`3x^2 + 2` y las primitivas pueden incluir `+ C`.
 
 **Calculadora** es la pantalla de siempre: escribes lo que quieras y ella decide sola qué hacer (no hay que cambiar de modo).
 El selector **Nivel** (Todo · Básica · Ecuaciones · Álgebra · Cálculo) solo cambia qué **teclas y ejemplos** se ven, para no abrumar a quien

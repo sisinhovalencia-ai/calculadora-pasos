@@ -164,6 +164,51 @@ def _paso(numero: int, regla: str, explicacion: str, motivo: str, operacion: str
                 _texto(expresion), sp.latex(expresion))
 
 
+def _detalle(numero, regla, explicacion, motivo, texto, latex) -> Paso:
+    """Paso con una igualdad intermedia que no se simplifica al dibujarla."""
+    return Paso(numero, regla, explicacion, motivo, "", texto, texto, latex)
+
+
+def _detalles_derivada(expr, x, sp):
+    """Expone los factores y las funciones interiores antes de derivarlos."""
+    for nodo in sp.preorder_traversal(expr):
+        if not isinstance(nodo, sp.Expr) or not nodo.has(x):
+            continue
+        if nodo.is_Mul:
+            factores = [a for a in nodo.args if a.has(x)]
+            if len(factores) >= 2 and not (len(factores) == 2 and any(
+                    a.is_Pow and a.exp.is_negative for a in factores)):
+                u, v = factores[0], sp.Mul(*factores[1:])
+                constante = sp.Mul(*(a for a in nodo.args if not a.has(x)))
+                latex = (rf"u={sp.latex(u)},\quad v={sp.latex(v)},\quad "
+                         rf"u'={sp.latex(sp.diff(u, x))},\quad v'={sp.latex(sp.diff(v, x))}"
+                         + r"\qquad (uv)'=u'v+uv'")
+                motivo = "Derivamos cada factor por turno y sumamos ambos productos."
+                if constante != 1:
+                    motivo += f" El factor constante {_texto(constante)} se conserva."
+                yield ("producto_detalle", "Identificamos los factores u y v y calculamos sus derivadas.",
+                       motivo, f"u={_texto(u)}, v={_texto(v)}", latex)
+        interior = None
+        exterior = None
+        t = sp.Dummy("u")
+        if nodo.is_Pow and not nodo.exp.has(x) and nodo.base != x and nodo.base.has(x):
+            interior, exterior = nodo.base, t ** nodo.exp
+        elif nodo.is_Function and len(nodo.args) == 1 and nodo.args[0] != x:
+            interior = nodo.args[0]
+            exterior = nodo.func(t)
+        if interior is not None:
+            derivada_exterior = sp.diff(exterior, t)
+            latex = (rf"u={sp.latex(interior)},\quad \frac{{du}}{{d{sp.latex(x)}}}="
+                     rf"{sp.latex(sp.diff(interior, x))},\quad "
+                     rf"\frac{{d}}{{du}}\left({sp.latex(exterior)}\right)={sp.latex(derivada_exterior)}"
+                     + rf"\qquad \frac{{d}}{{d{sp.latex(x)}}}\left({sp.latex(nodo)}\right)="
+                     rf"\left({sp.latex(derivada_exterior.subs(t, interior))}\right)"
+                     rf"\left({sp.latex(sp.diff(interior, x))}\right)")
+            yield ("cadena_detalle", "Identificamos la función interior y derivamos también la exterior.",
+                   "Multiplicamos la derivada exterior por la derivada de la función interior.",
+                   f"u={_texto(interior)}", latex)
+
+
 def _regla_derivada(expr, x, sp) -> tuple[str, str, str]:
     """Describe la regla dominante de un término para el paso que se muestra."""
     if not expr.has(x):
@@ -204,11 +249,13 @@ def resolver_derivada(texto: str, variable: str | None = None) -> Solucion:
     terminos = list(sp.Add.make_args(expr)) if expr.is_Add else [expr]
     pasos = []
     acumulado = sp.S.Zero
-    for i, termino in enumerate(terminos, 1):
+    for termino in terminos:
         regla, explicacion, motivo = _regla_derivada(termino, x, sp)
+        for detalle in _detalles_derivada(termino, x, sp):
+            pasos.append(_detalle(len(pasos) + 1, *detalle))
         derivada = sp.diff(termino, x)
         acumulado = sp.simplify(acumulado + derivada)
-        pasos.append(_paso(i, regla, explicacion, motivo, f"d({_texto(termino)})/d{ x }",
+        pasos.append(_paso(len(pasos) + 1, regla, explicacion, motivo, f"d({_texto(termino)})/d{ x }",
                            derivada, acumulado, sp))
     if not pasos:
         pasos.append(_paso(1, "constante", "La derivada de una constante es cero.",
@@ -251,7 +298,7 @@ def _reglas_integral(regla, pasos: list, sp, maximo: int = 12) -> None:
             u_func = datos.get("u_func")
             mensaje = (mensaje[0], f"Sustituimos u = {_texto(u_func)} y usamos la regla de la cadena inversa.",
                        "La sustitución simplifica una función compuesta y transforma también su diferencial.")
-        pasos.append((mensaje[0], mensaje[1], mensaje[2], operacion, variable))
+        pasos.append((mensaje[0], mensaje[1], mensaje[2], operacion, variable, regla))
     # La lista es el árbol de suma; los demás campos substep son una regla única.
     hijos = datos.get("substeps") or datos.get("alternatives")
     if hijos:
@@ -262,6 +309,10 @@ def _reglas_integral(regla, pasos: list, sp, maximo: int = 12) -> None:
         hijo = datos.get(campo)
         if hijo is not None:
             _reglas_integral(hijo, pasos, sp, maximo)
+    if tipo == "URule" and len(pasos) < maximo:
+        pasos.append(("volver_sustitucion", "Volvemos a la variable original.",
+                      "Reemplazamos u por la expresión que habíamos elegido.",
+                      regla.integrand, regla.variable, regla))
 
 
 def resolver_integral(texto: str, variable: str | None = None) -> Solucion:
@@ -284,13 +335,43 @@ def resolver_integral(texto: str, variable: str | None = None) -> Solucion:
     _reglas_integral(regla, reglas, sp)
     if not reglas:
         reglas.append(("manual", "Aplicamos una regla de integración reconocida por SymPy.",
-                       "La primitiva se confirma derivando el resultado.", expr, x))
+                       "La primitiva se confirma derivando el resultado.", expr, x, None))
     pasos = []
-    for i, (tipo, explicacion, motivo, integrando, variable_regla) in enumerate(reglas, 1):
+    for tipo, explicacion, motivo, integrando, variable_regla, regla_actual in reglas:
         integrando = integrando if integrando is not None else expr
         variable_regla = variable_regla if variable_regla is not None else x
+        if tipo == "sustitucion":
+            u, u_var = regla_actual.u_func, regla_actual.u_var
+            diferencial = sp.diff(u, variable_regla)
+            transformado = regla_actual.substep.integrand
+            latex = (rf"u={sp.latex(u)},\quad \frac{{du}}{{d{sp.latex(variable_regla)}}}={sp.latex(diferencial)}"
+                     rf"\qquad \int {sp.latex(integrando)}\,d{sp.latex(variable_regla)}="
+                     rf"\int {sp.latex(transformado)}\,d{sp.latex(u_var)}")
+            pasos.append(_detalle(len(pasos) + 1, "sustitucion_detalle",
+                                  "Calculamos el diferencial y reescribimos la integral en u.",
+                                  "El cambio de variable incluye los factores constantes del diferencial.",
+                                  f"u={_texto(u)}, du/d{variable_regla}={_texto(diferencial)}", latex))
+            continue
+        elif tipo == "volver_sustitucion":
+            u, u_var = regla_actual.u_func, regla_actual.u_var
+            primitiva_u = manualintegrate(regla_actual.substep.integrand, u_var)
+            vuelta = primitiva_u.subs(u_var, u)
+            latex = (rf"\left[{sp.latex(primitiva_u)}\right]_{{{sp.latex(u_var)}={sp.latex(u)}}}"
+                     rf"={sp.latex(vuelta)}")
+            pasos.append(_detalle(len(pasos) + 1, tipo, explicacion, motivo, _texto(vuelta), latex))
+            continue
+        elif tipo == "por_partes":
+            u, dv = regla_actual.u, regla_actual.dv
+            v = manualintegrate(dv, variable_regla)
+            du = sp.diff(u, variable_regla)
+            latex = (rf"u={sp.latex(u)},\quad dv={sp.latex(dv)}\,d{sp.latex(variable_regla)},\quad "
+                     rf"du={sp.latex(du)}\,d{sp.latex(variable_regla)},\quad v={sp.latex(v)}"
+                     + r"\qquad \int u\,dv=uv-\int v\,du")
+            pasos.append(_detalle(len(pasos) + 1, "partes_detalle", "Elegimos u y dv y calculamos du y v.",
+                                  "Sustituimos estos elementos en la fórmula de integración por partes.",
+                                  f"u={_texto(u)}, v={_texto(v)}", latex))
         parcial = manualintegrate(integrando, variable_regla)
-        pasos.append(_paso(i, tipo, explicacion, motivo, f"∫ {_texto(integrando)} d{variable_regla}",
+        pasos.append(_paso(len(pasos) + 1, tipo, explicacion, motivo, f"∫ {_texto(integrando)} d{variable_regla}",
                            parcial, parcial, sp))
     pasos.append(_paso(len(pasos) + 1, "comprobar", "Derivamos la primitiva para comprobar que devuelve el integrando.",
                        "La derivación es la operación inversa de integrar.", f"d({_texto(primitiva)})/d{x}",

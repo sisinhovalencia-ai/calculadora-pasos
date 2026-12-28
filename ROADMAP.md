@@ -42,7 +42,7 @@ español primero, enfoque tipo Baldor, y explicar **el porqué** de cada paso.
 - [ ] Polinomios con coeficientes decimales mostrados en decimales (hoy salen como fracciones)
 
 ### Interfaz y Formulario
-- [x] Dos pestañas: Calculadora (universal, el despachador sigue adivinando solo) y Fórmulas
+- [x] Pestañas Calculadora, Fórmulas y Práctica
 - [x] Selector de nivel (Todo / Básica / Ecuaciones / Álgebra) que solo cambia teclas y ejemplos visibles
 - [x] Formulario con 28 fórmulas en 6 temas (movimiento, fuerza y energía, electricidad, materia y calor, geometría, ingeniería industrial)
 - [x] Despejar cualquier letra con pasos y **calcular con números** (sustituir + aritmética), con unidades
@@ -79,14 +79,20 @@ español primero, enfoque tipo Baldor, y explicar **el porqué** de cada paso.
 - [ ] Ampliar reglas de derivación/integración para funciones especiales y expresiones que SymPy no pueda resolver con el método manual
 - [x] Añadir pruebas específicas para cálculo y validación cruzada con SymPy (`tests/test_calculo.py`)
 
-### Extras pendientes de álgebra
-- [ ] Ecuaciones con fracciones algebraicas y ecuaciones con radicales
-- [ ] División formal de polinomios (división larga y Ruffini)
+### Álgebra ampliada
+- [x] Ecuaciones reales de una variable con fracciones algebraicas y una raíz aislable, con comprobación del dominio
+- [x] División formal de polinomios y Ruffini con cociente y resto
 
-### Mejoras pedagógicas futuras
-- [ ] Botón para copiar el enlace directo del ejercicio (`/?q=...`)
-- [ ] Vista limpia para imprimir o guardar en PDF
-- [ ] Modo de práctica con ejercicios similares y pasos ocultos inicialmente
+### Cálculo ampliado
+- [x] Integrales definidas propias con extremos finitos y comprobación de continuidad
+- [x] Límites laterales y en infinito con SymPy
+- [x] Derivadas sucesivas de orden 1 a 6
+
+### Mejoras pedagógicas
+- [x] Botón para copiar el enlace directo del ejercicio (`/?q=...`)
+- [x] Pasos explícitos de producto, cadena, sustitución e integración por partes
+- [x] Vista limpia para imprimir o guardar en PDF con todos los pasos
+- [x] Modo de práctica por tema con ejercicios similares, corrección, pistas y pasos opcionales
 
 ### Más adelante
 - [ ] Reconocimiento de ejercicios mediante cámara o foto (fase tardía)
@@ -145,7 +151,7 @@ español primero, enfoque tipo Baldor, y explicar **el porqué** de cada paso.
 - Exportar la pizarra a PDF para imprimir.
 - Teclado: insertar el símbolo en la posición del cursor (hoy se agrega al final).
 - Guardar historial de ejercicios resueltos.
-- Compartir un ejercicio con enlace: hoy se puede abrir con `/?q=...`, pero la página no actualiza la dirección al resolver.
+- Compartir un ejercicio con enlace está disponible mediante «Copiar enlace» después de resolver.
 - Decidir cómo escribir fracciones en la interfaz (hoy `1/2` es una división).
 - ¿Separador decimal con coma como opción? (`numeros.SEPARADOR_DECIMAL`)
 - Resaltar en pantalla el trozo que se resolvió en cada paso (el campo `operacion` ya lo trae).

@@ -38,6 +38,18 @@ def resolver_ejercicio(texto: str) -> "Solucion":
     con letras y sin nada más                     → álgebra (fracción si hay letras abajo; si no, polinomio)
     solo números                                  → aritmética (y si una raíz no es exacta, radicales)
     """
+    if texto is not None and re.match(r"\s*(?:dividir|ruffini)\b", texto, re.IGNORECASE):
+        from .algebra_avanzada import resolver_division
+        return resolver_division(texto)
+    if texto is not None and re.match(r"\s*l[ií]mite\b", texto, re.IGNORECASE):
+        from .calculo_avanzado import resolver_limite
+        return resolver_limite(texto)
+    if texto is not None and re.match(r"\s*(?:derivar|derivada|diferenciar)\s+\d+\s+veces\b", texto, re.IGNORECASE):
+        from .calculo_avanzado import resolver_derivada_orden
+        return resolver_derivada_orden(texto)
+    if texto is not None and re.match(r"\s*(?:integrar|integral)\s+de\s+", texto, re.IGNORECASE):
+        from .calculo_avanzado import resolver_integral_definida
+        return resolver_integral_definida(texto)
     if texto is not None and (";" in texto or "\n" in texto or "\r" in texto):
         return resolver_sistema(texto)
     if texto is not None and re.search(r"\bdespejar\b", texto, re.IGNORECASE):
@@ -48,6 +60,12 @@ def resolver_ejercicio(texto: str) -> "Solucion":
     if texto is not None and re.match(r"\s*(?:integrar|integral)\b", texto, re.IGNORECASE):
         from .calculo import resolver_integral
         return resolver_integral(texto)
+    if texto is not None and "=" in texto and (any(c in texto for c in "/√∛∜^") or
+                                               re.search(r"ra[ií]z|sqrt", texto, re.IGNORECASE)):
+        from .algebra_avanzada import resolver_ecuacion_avanzada, tipo_ecuacion_avanzada
+        tipo = tipo_ecuacion_avanzada(texto)
+        if tipo:
+            return resolver_ecuacion_avanzada(texto, tipo)
     if texto is not None and "=" in texto and es_cuadratica(texto):
         return resolver_cuadratica(texto)
     if texto is not None and any(c in texto for c in "=<>≤≥"):

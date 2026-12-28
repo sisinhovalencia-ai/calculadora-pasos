@@ -91,6 +91,9 @@ body, body.body--light, body.body--dark {
   transition: transform .1s ease;
 }
 .boton-resolver:active { transform: translateY(1px); }
+.boton-enlace { color: var(--grafito) !important; border: 1px solid var(--borde, #a7bbcf); border-radius: 12px; }
+.estado-enlace { color: var(--verde, #258552); font-size: .85rem; }
+.estado-enlace:empty { display: none; }
 .q-switch__label, .fila-accion .q-toggle__label { color: var(--grafito); }
 
 /* ---------- Teclado de símbolos (útil en el celular) ---------- */
@@ -479,5 +482,31 @@ body, body.body--light, body.body--dark {
   .recursos-estudio { grid-template-columns: 1fr; gap: 14px; padding: 17px; }
   .recursos-estudio h2 { font-size: .95rem; }
   .frase-estudio { margin-top: 2px; }
+}
+.practica-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px 0; width: 100%; }
+.practica-titulo { color: var(--navy); font: 700 1.2rem 'Montserrat', sans-serif; }
+.practica-texto { color: var(--suave); font: 400 .9rem/1.45 'Inter', sans-serif; }
+.practica-tema, .practica-respuesta { width: min(100%, 420px); }
+.practica-ejercicio { width: 100%; padding: 16px; border: 1px solid var(--linea); border-left: 4px solid var(--gold); border-radius: 10px; background: #F8F6F0; color: var(--navy); font: 600 1.25rem/1.5 'Cambria Math', Georgia, serif; overflow-wrap: anywhere; }
+.practica-acciones { gap: 8px; flex-wrap: wrap; }
+.practica-mensaje, .practica-pista { line-height: 1.45; }
+.practica-correcta { color: #20764A; font-weight: 600; }
+.practica-aviso { color: #805914; }
+.practica-pista { color: var(--navy); padding: 9px 12px; border-radius: 8px; background: #8EC5F52B; }
+.practica-solucion { width: 100%; min-width: 0; }
+.impresion-hoja { display: none; }
+.paso-cuerpo { min-width: 0; }
+@media (max-width: 720px) {
+  .zona, .pasos, .paso, .paso-cuerpo, .final { min-width: 0; max-width: 100%; }
+  .paso-expr, .ejercicio, .final-valor { overflow-x: auto; overflow-y: hidden; padding-block: 5px; }
+  .paso-texto, .porque p { font-size: 1rem; line-height: 1.55; overflow-wrap: anywhere; }
+  .fila-accion .boton-enlace { min-height: 44px; }
+}
+@media print {
+  .hoja { display: none !important; }
+  .impresion-hoja { display: block !important; width: 100%; color: #111; background: white; }
+  .impresion-hoja .paso { display: flex; break-inside: avoid; }
+  .impresion-hoja .paso-expr, .impresion-hoja .ejercicio, .impresion-hoja .final-valor { overflow: visible; }
+  .impresion-hoja .porque { display: none; }
 }
 """

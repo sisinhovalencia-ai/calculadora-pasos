@@ -22,6 +22,7 @@ import logging
 import random
 from dataclasses import dataclass, field
 from html import escape
+from urllib.parse import quote
 
 from nicegui import app, ui
 from starlette.responses import PlainTextResponse
@@ -34,6 +35,7 @@ from motor.formulario import despejar as despejar_formula
 from motor.formulario import formula as buscar_formula
 from motor.formulario import latex_formula
 from motor import resolver_ejercicio as resolver_auto   # (la de la página se llama igual: ver más abajo)
+from motor.practica import TEMAS_PRACTICA, comprobar_respuesta, generar_ejercicio
 
 from .estilos import CSS, HEAD_HTML
 from .formulas import mathml, resaltar
@@ -42,6 +44,41 @@ log = logging.getLogger("web")
 
 TITULO = "MatrixOps | Tu tutor matemático paso a paso"
 MAX_CARACTERES = 200   # un ejercicio escolar nunca es más largo; evita entradas enormes
+
+# Se ejecuta en el clic del navegador para conservar el permiso del portapapeles.
+_COPIAR_ENLACE_JS = """async () => {
+    const boton = document.querySelector('.boton-enlace');
+    const ejercicio = decodeURIComponent(boton?.dataset.ejercicio || '');
+    if (!ejercicio) return;
+    const enlace = new URL(window.location.href);
+    enlace.search = '';
+    enlace.hash = '';
+    enlace.searchParams.set('q', ejercicio);
+    const estado = document.querySelector('.estado-enlace');
+    const avisar = (texto) => {
+        if (!estado) return;
+        estado.textContent = texto;
+        clearTimeout(estado._ocultar);
+        estado._ocultar = setTimeout(() => { estado.textContent = ''; }, 4000);
+    };
+    try {
+        if (!navigator.clipboard) throw new Error('Portapapeles no disponible');
+        await navigator.clipboard.writeText(enlace.href);
+        avisar('Enlace copiado');
+    } catch (_) {
+        const campo = document.createElement('textarea');
+        campo.value = enlace.href;
+        campo.style.position = 'fixed';
+        campo.style.opacity = '0';
+        document.body.appendChild(campo);
+        campo.select();
+        let copiado = false;
+        try { copiado = document.execCommand('copy'); } catch (_) {}
+        campo.remove();
+        if (copiado) avisar('Enlace copiado');
+        else window.prompt('Copia el enlace del ejercicio', enlace.href);
+    }
+}"""
 
 EJEMPLOS = ["2 + 3 × (4 − 1)^2", "1/2 + 1/3", "4/6 + 1/3", "3 1/2 + 2 3/4",
             "20% de 150", "√(16 + 9)", "−3^2", "0.1 + 0.2"]
@@ -62,7 +99,10 @@ EJEMPLOS_FRACCIONES = ["(x² − 9)/(x − 3)", "1/(x − 1) + 1/(x + 1)", "(x²
 EJEMPLOS_RAICES = ["√12", "√50 + √8", "1/√2", "3/(2 + √5)", "8^(1/3)"]
 EJEMPLOS_CALCULO = ["derivar x^3 + 2x respecto a x", "derivar sin(x) respecto a x",
                     "integrar 3x^2 + 2x + 1 respecto a x", "integrar cos(x) dx",
-                    "integrar x*exp(x) dx"]
+                    "integrar x*exp(x) dx", "derivar 3 veces x^4 respecto a x",
+                    "integrar de 0 a 1: x^2 dx", "limite (x^2-1)/(x-1) cuando x tiende a 1"]
+EJEMPLOS_DIVISION = ["dividir (x^3 - 1) entre (x - 1)", "ruffini (x^3 + 2x + 1) entre (x + 2)",
+                     "1/(x - 1) + 1/(x + 1) = 1", "√(x + 1) = x - 1"]
 COMANDOS = ("factorizar", "desarrollar", "simplificar")
 # Nivel de la calculadora: qué teclas y ejemplos se ven. «Todo» muestra todo (es lo normal).
 NIVELES = {"Todo": 9, "Básica": 1, "Ecuaciones": 2, "Álgebra": 3, "Cálculo": 4}
@@ -73,7 +113,7 @@ EJEMPLOS_COLUMNAS = ["4567 + 289", "905 − 267", "123 × 45", "7845 ÷ 12"]
 SUGERENCIAS = list(dict.fromkeys([
     "x + 3 = 8", *EJEMPLOS, *EJEMPLOS_ECUACIONES, *EJEMPLOS_SISTEMAS,
     *EJEMPLOS_DESIGUALDADES, *EJEMPLOS_ALGEBRA, *EJEMPLOS_FACTORIZAR,
-    *EJEMPLOS_FRACCIONES, *EJEMPLOS_RAICES, *EJEMPLOS_CALCULO,
+    *EJEMPLOS_FRACCIONES, *EJEMPLOS_RAICES, *EJEMPLOS_CALCULO, *EJEMPLOS_DIVISION,
     "despejar h en v = √(2*g*h)",
 ]))
 
@@ -141,6 +181,11 @@ def _tipo_motor(sol: Solucion) -> tuple[str, str]:
         "polinomio": ("Expresión algebraica", "SymPy · verificación algebraica"),
         "formula": ("Despeje de fórmula", "SymPy · comprobación de la fórmula"),
         "formula_numerica": ("Cálculo con fórmula", "SymPy · comprobación de la fórmula"),
+        "division_polinomios": ("División de polinomios", "SymPy · cociente y resto"),
+        "ecuacion_racional": ("Ecuación con fracciones", "SymPy · dominio"),
+        "ecuacion_radical": ("Ecuación con radicales", "SymPy · candidatos"),
+        "integral_definida": ("Integral definida", "SymPy · teorema fundamental"),
+        "limite": ("Límite", "SymPy · límites laterales"),
     }
     return tipos.get(sol.tipo, (sol.tipo.replace("_", " ").capitalize(), "Motor Python"))
 
@@ -243,6 +288,92 @@ def _solucion_en_pantalla(sol: Solucion) -> None:
         for p in sol.pasos:
             _html(_paso_html(p), tag="li").classes("paso")
     _html(_final_html(sol)).classes("final").props('tabindex="-1"')
+
+
+def _practica() -> None:
+    """Sesión de práctica con respuesta propia y solución opcional."""
+    estado = {"ejercicio": None, "acertado": False, "revelado": False, "aciertos": 0, "version": 0}
+
+    def nuevo() -> None:
+        anterior = estado["ejercicio"]
+        for _ in range(10):
+            ejercicio = generar_ejercicio(tema.value)
+            if anterior is None or ejercicio.entrada != anterior.entrada:
+                break
+        estado.update(ejercicio=ejercicio, acertado=False, revelado=False, version=estado["version"] + 1)
+        enunciado.set_text(ejercicio.entrada)
+        instruccion.set_text(ejercicio.instruccion)
+        respuesta.set_value("")
+        mensaje.set_text("")
+        mensaje.classes(remove="practica-correcta practica-aviso")
+        pista.set_text(ejercicio.pista)
+        pista.set_visibility(False)
+        solucion.clear()
+        solucion.set_visibility(False)
+        ver_solucion.enable()
+        comprobar.enable()
+
+    def revisar() -> None:
+        if estado["acertado"]:
+            return
+        try:
+            correcta = comprobar_respuesta(estado["ejercicio"], respuesta.value or "")
+        except ErrorMotor as exc:
+            mensaje.set_text(str(exc))
+            mensaje.classes(remove="practica-correcta", add="practica-aviso")
+            return
+        if correcta:
+            estado["acertado"] = True
+            if not estado["revelado"]:
+                estado["aciertos"] += 1
+                contador.set_text(f"Aciertos sin ver la solución · {estado['aciertos']}")
+            mensaje.set_text("¡Correcto! Tu respuesta coincide.")
+            mensaje.classes(remove="practica-aviso", add="practica-correcta")
+            comprobar.disable()
+        else:
+            mensaje.set_text("Todavía no coincide. Revisa tu respuesta o consulta la pista.")
+            mensaje.classes(remove="practica-correcta", add="practica-aviso")
+
+    async def revelar() -> None:
+        version = estado["version"]
+        ejercicio = estado["ejercicio"]
+        estado["revelado"] = True
+        ver_solucion.disable()
+        try:
+            res = await asyncio.wait_for(asyncio.to_thread(resolver_auto, ejercicio.entrada), timeout=TIEMPO_MAXIMO)
+        except (ErrorMotor, asyncio.TimeoutError):
+            if version == estado["version"]:
+                estado["revelado"] = False
+                mensaje.set_text("No se pudo mostrar la solución. Intenta otro ejercicio.")
+                mensaje.classes(remove="practica-correcta", add="practica-aviso")
+                ver_solucion.enable()
+            return
+        if version != estado["version"]:
+            return
+        solucion.clear()
+        with solucion:
+            _solucion_en_pantalla(res)
+        solucion.set_visibility(True)
+
+    with ui.element("section").classes("practica-panel"):
+        ui.label("Practica a tu ritmo").classes("practica-titulo")
+        ui.label("Elige un tema, responde y comprueba tu trabajo.").classes("practica-texto")
+        tema = ui.select(list(TEMAS_PRACTICA), value=TEMAS_PRACTICA[0], label="Tema",
+                         on_change=lambda: nuevo()).classes("practica-tema").mark("practica-tema")
+        enunciado = ui.label().classes("practica-ejercicio").mark("practica-ejercicio")
+        instruccion = ui.label().classes("practica-texto")
+        respuesta = ui.input(label="Tu respuesta").classes("practica-respuesta").mark("practica-respuesta")
+        respuesta.on("keydown.enter", revisar)
+        with ui.row().classes("practica-acciones"):
+            comprobar = ui.button("Comprobar respuesta", on_click=revisar, color=None).classes("boton-resolver").props("no-caps")
+            ui.button("Pista", on_click=lambda: pista.set_visibility(not pista.visible), color=None).props("flat no-caps")
+            ui.button("Siguiente ejercicio", on_click=nuevo, color=None).props("outline no-caps")
+        mensaje = ui.label().classes("practica-mensaje").props('role="status" aria-live="polite"').mark("practica-mensaje")
+        pista = ui.label().classes("practica-pista")
+        contador = ui.label("Aciertos sin ver la solución · 0").classes("practica-texto")
+        ver_solucion = ui.button("Ver solución paso a paso", on_click=revelar, color=None).props("flat no-caps")
+        solucion = ui.element("div").classes("practica-solucion").mark("practica-solucion")
+        nuevo()
 
 
 def _formulario() -> None:
@@ -385,6 +516,10 @@ async def inicio(q: str = "") -> None:
 
     def pintar() -> None:
         """Dibuja todo el resultado desde cero (resultado nuevo o cambio de modo)."""
+        boton_enlace.set_enabled(est.sol is not None)
+        boton_imprimir.set_enabled(est.sol is not None)
+        ejercicio_enlace = quote(est.sol.entrada, safe="") if est.sol else ""
+        boton_enlace.props(f'data-ejercicio="{ejercicio_enlace}"')
         zona.clear()
         vista["lista"] = vista["siguiente"] = None
         with zona:
@@ -412,6 +547,20 @@ async def inicio(q: str = "") -> None:
                 )
             else:
                 mostrar_final(sol)
+
+    def imprimir_solucion() -> None:
+        if est.sol is None:
+            return
+        sol = est.sol
+        impresion.clear()
+        with impresion:
+            _html('<h1>MatrixOps</h1><p>Tu tutor matemático paso a paso</p>')
+            _html(mathml(sol.latex_inicial, sol.expresion_inicial)).classes("ejercicio")
+            with ui.element("ol").classes("pasos"):
+                for paso in sol.pasos:
+                    _html(_paso_html(paso), tag="li").classes("paso").mark("paso-impresion")
+            _html(_final_html(sol)).classes("final")
+        _js("setTimeout(() => window.print(), 400);")
 
     @ui.refreshable
     def motor_live() -> None:
@@ -746,10 +895,11 @@ async def inicio(q: str = "") -> None:
                 with ui.tabs().classes("pestanas").props("align=left no-caps") as pestanas:
                     pestana_calculadora = ui.tab("Calculadora").mark("pestana-calculadora")
                     pestana_formulas = ui.tab("Fórmulas").mark("pestana-formulas")
+                    pestana_practica = ui.tab("Práctica").mark("pestana-practica")
                 with ui.tab_panels(pestanas, value=pestana_calculadora).classes("paneles"):
                     with ui.tab_panel(pestana_calculadora):
 
-                        entrada = ui.input(label="Tu ejercicio", placeholder="Ej.: 2 + 3 × (4 − 1)^2").classes("entrada")
+                        entrada = ui.input(label="Tu ejercicio", placeholder="Ej.: 2 + 3 × (4 − 1)^2").classes("entrada").mark("entrada-calculadora")
                         entrada.props(f'borderless stack-label autocomplete="off" inputmode="text" maxlength="{MAX_CARACTERES}"')
                         entrada.on("keydown.enter", resolver_ejercicio)
                         entrada.on_value_change(al_editar)
@@ -757,6 +907,15 @@ async def inicio(q: str = "") -> None:
 
                         with ui.element("div").classes("fila-accion"):
                             ui.button("Resolver", on_click=resolver_ejercicio, color=None).classes("boton-resolver").props("unelevated no-caps")
+                            boton_enlace = (ui.button("Copiar enlace", icon="link", color=None)
+                                            .classes("boton-enlace").props("flat no-caps")
+                                            .mark("copiar-enlace"))
+                            boton_enlace.on("click", js_handler=_COPIAR_ENLACE_JS)
+                            boton_enlace.disable()
+                            ui.label("").classes("estado-enlace").props('role="status" aria-live="polite"')
+                            boton_imprimir = (ui.button("Imprimir / PDF", icon="print", on_click=imprimir_solucion, color=None)
+                                              .classes("boton-enlace").props("flat no-caps").mark("imprimir-solucion"))
+                            boton_imprimir.disable()
                             modo_uno = ui.switch("Un paso a la vez", on_change=cambiar_modo).mark("un-paso")
                             modo_columnas = ui.switch("En columnas (a mano)", on_change=cambiar_columnas)
                             modo_columnas.mark("modo-columnas")
@@ -801,6 +960,7 @@ async def inicio(q: str = "") -> None:
                         filas_nivel.append((fila_ejemplos("Factorizar:", EJEMPLOS_FACTORIZAR, usar_ejemplo), 3))
                         filas_nivel.append((fila_ejemplos("Fracciones:", EJEMPLOS_FRACCIONES, usar_ejemplo), 3))
                         filas_nivel.append((fila_ejemplos("Raíces:", EJEMPLOS_RAICES, usar_ejemplo), 3))
+                        filas_nivel.append((fila_ejemplos("Álgebra avanzada:", EJEMPLOS_DIVISION, usar_ejemplo), 3))
                         filas_nivel.append((fila_ejemplos("Cálculo:", EJEMPLOS_CALCULO, usar_ejemplo), 4))
                         filas_nivel.append((fila_ejemplos("A mano:", EJEMPLOS_COLUMNAS,
                                                           lambda t: usar_ejemplo(t, columnas=True)), 1))
@@ -809,6 +969,8 @@ async def inicio(q: str = "") -> None:
                         zona = ui.element("div").classes("zona").props('aria-live="polite"')
                     with ui.tab_panel(pestana_formulas):
                         _formulario()
+                    with ui.tab_panel(pestana_practica):
+                        _practica()
 
             with ui.element("aside").classes("panel-lateral panel-guia"):
                 _html(
@@ -825,6 +987,7 @@ async def inicio(q: str = "") -> None:
                   '<div class="recurso"><span class="recurso-icono">⌁</span><div><strong>Física básica</strong><small>Explora fórmulas y despeja sus variables.</small></div></div>'
                   '<div class="frase-estudio">“Estudia, aprende, logra más.”</div>')
 
+    impresion = ui.element("section").classes("impresion-hoja").mark("hoja-impresion")
     sugerencia["timer"] = ui.timer(10.0, rotar_sugerencia, immediate=False)
 
     if q:

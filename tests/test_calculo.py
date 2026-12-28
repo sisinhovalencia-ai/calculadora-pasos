@@ -103,3 +103,33 @@ def test_error_de_entrada_si_la_variable_es_inconsistente():
 def test_error_matematico_si_no_hay_una_primitiva_manual_disponible():
     with pytest.raises(ErrorMatematico, match="regla paso a paso"):
         resolver_integral("exp(sin(x))", "x")
+
+
+def test_producto_y_cadena_muestran_factores_y_derivadas():
+    sol = resolver_derivada("x*exp(x**2)", "x")
+    producto = next(p for p in sol.pasos if p.regla == "producto_detalle")
+    cadena = next(p for p in sol.pasos if p.regla == "cadena_detalle")
+    assert "u'v+uv'" in producto.latex
+    assert r"\frac{du}{dx}" in cadena.latex
+    assert "2 x" in cadena.latex
+    x = sp.Symbol("x")
+    assert sp.simplify(_integral_sympy(sol.resultado) - sp.diff(x * sp.exp(x**2), x)) == 0
+
+
+def test_sustitucion_muestra_diferencial_y_cambio_de_variable():
+    sol = resolver_integral("2*x*cos(x**2)", "x")
+    detalle = next(p for p in sol.pasos if p.regla == "sustitucion_detalle")
+    assert r"\frac{du}{dx}=2 x" in detalle.latex
+    assert r"\int" in detalle.latex
+    assert r"\cos" in detalle.latex
+    vuelta = next(p for p in sol.pasos if p.regla == "volver_sustitucion")
+    assert vuelta.numero > detalle.numero
+    assert "x^{2}" in vuelta.latex
+    assert [p.numero for p in sol.pasos] == list(range(1, len(sol.pasos) + 1))
+
+
+def test_integracion_por_partes_muestra_eleccion_y_diferenciales():
+    sol = resolver_integral("x*exp(x)", "x")
+    detalle = next(p for p in sol.pasos if p.regla == "partes_detalle")
+    assert "dv=" in detalle.latex and "du=" in detalle.latex
+    assert r"\int u\,dv=uv-\int v\,du" in detalle.latex
