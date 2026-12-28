@@ -268,7 +268,7 @@ def _fila_ejemplos(etiqueta: str, ejemplos: list[str], al_pulsar, *, rotaciones=
     """Una fila de botones de ejemplo con su rótulo («Prueba con:», «Ecuaciones:»...). Devuelve la fila."""
     with ui.element("div").classes("ejemplos") as fila:
         ui.label(etiqueta)
-        for ej in ejemplos:
+        for ej in dict.fromkeys(ejemplos):
             if rotaciones is None:
                 boton = ui.button(ej, on_click=lambda t=ej: al_pulsar(t), color=None)
             else:
@@ -500,11 +500,18 @@ async def inicio(q: str = "") -> None:
             return
         opciones = [ejemplo for ejemplo in SUGERENCIAS if ejemplo != sugerencia["texto"]]
         sugerencia["texto"] = random.choice(opciones)
+        filas = {}
         for estado, ejemplos in rotaciones_ejemplos:
-            opciones_fila = [ejemplo for ejemplo in ejemplos if ejemplo != estado["texto"]]
-            if opciones_fila:
-                estado["texto"] = random.choice(opciones_fila)
-                estado["boton"].text = estado["texto"]
+            filas.setdefault(id(ejemplos), (ejemplos, []))[1].append(estado)
+        for ejemplos, estados in filas.values():
+            disponibles = list(dict.fromkeys(ejemplos))
+            random.shuffle(disponibles)
+            for estado in estados:
+                opciones_fila = [e for e in disponibles if e != estado["texto"]]
+                elegido = random.choice(opciones_fila or disponibles)
+                disponibles.remove(elegido)
+                estado["texto"] = elegido
+                estado["boton"].text = elegido
         guia_live.refresh()
 
     def fila_ejemplos(etiqueta: str, ejemplos: list[str], al_pulsar):
@@ -654,9 +661,9 @@ async def inicio(q: str = "") -> None:
                 _html('<small class="historial-ayuda">Sugerencia aleatoria · cambia cada 10 segundos. Pulsa para resolverla.</small>')
 
     def bajar_al_resultado() -> None:
-        """En el celular el resultado queda más abajo que la pantalla: bajamos hasta él."""
-        _js("setTimeout(() => { const z = document.querySelector('.zona'); if (z) z.scrollIntoView({"
-            f"behavior: {_MOVIMIENTO}, block: 'start'}}); }}, 80);")
+        """Mantiene visible el resultado sin desplazar el campo innecesariamente."""
+        _js("setTimeout(() => { const z = document.querySelector('.zona .final, .zona .error, .zona .pasos'); "
+            f"if (z) z.scrollIntoView({{behavior: {_MOVIMIENTO}, block: 'nearest'}}); }}, 80);")
 
     # ----- acciones -------------------------------------------------------
     async def resolver_ejercicio() -> None:
@@ -860,7 +867,8 @@ async def inicio(q: str = "") -> None:
         )
 
         with ui.element("div").classes("workspace-grid"):
-            with ui.element("aside").classes("panel-lateral panel-motor"):
+            with ui.element("details").classes("panel-lateral panel-motor detalle-opcional"):
+                _html("Herramientas matemáticas", tag="summary")
                 _html(
                     '<div class="panel-kicker">MOTOR MATEMÁTICO</div>'
                     '<h2>Del ejercicio a la comprensión</h2>'

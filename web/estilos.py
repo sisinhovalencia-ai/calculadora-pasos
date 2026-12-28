@@ -401,6 +401,10 @@ body, body.body--light, body.body--dark {
 .final-destacado .final-marca { color: var(--green); }
 .final-destacado .final-valor { border-bottom-width: 3px; }
 .final-destacado .final-decimal { margin-top: 8px; }
+.zona { margin-top: 14px; }
+.zona:empty { margin-top: 0; }
+.panel-motor > summary { color: var(--sky); }
+.panel-motor:not([open]) { padding-block: 10px; }
 .detalle-opcional > summary {
   cursor: pointer;
   font-weight: 600;
