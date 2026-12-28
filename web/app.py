@@ -237,19 +237,22 @@ def _paso_html(p) -> str:
         f'<div class="paso-cuerpo">'
         f'<p class="paso-texto">{resaltar(p.explicacion, p.operacion)}</p>'
         f'{cuerpo}'
-        f'<details class="porque"><summary>¿Por qué ahora?</summary>'
+        f'<details class="porque"><summary>¿Por qué se hace este paso?</summary>'
         f'<p>{escape(p.motivo)}</p></details>'
         f'</div>'
     )
 
 
-def _final_html(sol: Solucion) -> str:
+def _final_html(sol: Solucion, *, para_imprimir: bool = False) -> str:
     decimal = ""
     if sol.resultado_decimal:
         signo = "=" if sol.decimal_exacto else "≈"
         decimal = f'<p class="final-decimal">En decimales: {signo} {escape(sol.resultado_decimal)}</p>'
-    if sol.nota:
+    if sol.nota and para_imprimir:
         decimal += f'<p class="final-decimal">{escape(sol.nota)}</p>'
+    elif sol.nota:
+        decimal += (f'<details class="porque"><summary>Ver comprobación y notas</summary>'
+                    f'<p>{escape(sol.nota)}</p></details>')
     return (
         '<span class="final-marca" aria-hidden="true">✓</span>'
         '<div>'
@@ -510,9 +513,9 @@ async def inicio(q: str = "") -> None:
                               al_entrar=pausar_sugerencias, al_salir=reanudar_sugerencias)
 
     # ----- dibujo ---------------------------------------------------------
-    def mostrar_final(sol: Solucion) -> None:
+    def mostrar_final(sol: Solucion, *, destacado: bool = False) -> None:
         # tabindex=-1: se puede enfocar por código, para que el lector de pantalla lo anuncie
-        _html(_final_html(sol)).classes("final").props('tabindex="-1"')
+        _html(_final_html(sol)).classes("final final-destacado" if destacado else "final").props('tabindex="-1"')
 
     def pintar() -> None:
         """Dibuja todo el resultado desde cero (resultado nuevo o cambio de modo)."""
@@ -533,7 +536,10 @@ async def inicio(q: str = "") -> None:
             if sol is None:
                 return
             _html(mathml(sol.latex_inicial, sol.expresion_inicial)).classes("ejercicio")
+            if not est.uno_a_uno:
+                mostrar_final(sol, destacado=True)
             if sol.pasos:
+                _html('<h3 class="procedimiento-titulo">Procedimiento paso a paso</h3>')
                 with ui.element("ol").classes("pasos") as lista:
                     for p in sol.pasos[:est.visibles]:
                         _html(_paso_html(p), tag="li").classes("paso")
@@ -545,7 +551,7 @@ async def inicio(q: str = "") -> None:
                     ui.button("Siguiente paso", on_click=siguiente, color=None)
                     .classes("siguiente boton-resolver").props("unelevated no-caps")
                 )
-            else:
+            elif est.uno_a_uno:
                 mostrar_final(sol)
 
     def imprimir_solucion() -> None:
@@ -559,7 +565,7 @@ async def inicio(q: str = "") -> None:
             with ui.element("ol").classes("pasos"):
                 for paso in sol.pasos:
                     _html(_paso_html(paso), tag="li").classes("paso").mark("paso-impresion")
-            _html(_final_html(sol)).classes("final")
+            _html(_final_html(sol, para_imprimir=True)).classes("final")
         _js("setTimeout(() => window.print(), 400);")
 
     @ui.refreshable
@@ -861,7 +867,9 @@ async def inicio(q: str = "") -> None:
                     '<p class="panel-copy">Actividad real del despachador y los solucionadores.</p>'
                     '<div class="motor-badges"><span>Python</span><span>SymPy</span></div>'
                 )
-                motor_live()
+                with ui.element("details").classes("detalle-opcional"):
+                    _html("Ver actividad del motor", tag="summary")
+                    motor_live()
                 _html('<h3>Módulos</h3>')
                 with ui.row().classes("modulos modulos-botones flex-wrap gap-2"):
                     (ui.label("Álgebra").classes("modulo-chip cursor-pointer")
@@ -920,6 +928,9 @@ async def inicio(q: str = "") -> None:
                             modo_columnas = ui.switch("En columnas (a mano)", on_change=cambiar_columnas)
                             modo_columnas.mark("modo-columnas")
 
+                        # El resultado aparece junto al campo y los controles principales.
+                        zona = ui.element("div").classes("zona").props('aria-live="polite"')
+
                         with ui.element("div").classes("fila-nivel"):
                             ui.label("Nivel:")
                             with ui.element("div").classes("niveles"):
@@ -951,22 +962,22 @@ async def inicio(q: str = "") -> None:
                                 b.classes("tecla tecla-ancha op").mark(f"tecla-{comando}")
                                 teclas_nivel.append((b, NIVEL_DE_TECLA[comando]))
 
-                        filas_nivel.append((fila_ejemplos("Prueba con:", EJEMPLOS, usar_ejemplo), 1))
-                        filas_nivel.append((fila_ejemplos("Ecuaciones:", EJEMPLOS_ECUACIONES, usar_ejemplo), 2))
-                        filas_nivel.append((fila_ejemplos("Sistemas:", EJEMPLOS_SISTEMAS, usar_ejemplo), 2))
-                        filas_nivel.append((fila_ejemplos("Desigualdades:", EJEMPLOS_DESIGUALDADES, usar_ejemplo), 2))
-                        filas_nivel.append((fila_ejemplos("Fórmulas:", EJEMPLOS_FORMULAS, usar_ejemplo), 2))
-                        filas_nivel.append((fila_ejemplos("Álgebra:", EJEMPLOS_ALGEBRA, usar_ejemplo), 3))
-                        filas_nivel.append((fila_ejemplos("Factorizar:", EJEMPLOS_FACTORIZAR, usar_ejemplo), 3))
-                        filas_nivel.append((fila_ejemplos("Fracciones:", EJEMPLOS_FRACCIONES, usar_ejemplo), 3))
-                        filas_nivel.append((fila_ejemplos("Raíces:", EJEMPLOS_RAICES, usar_ejemplo), 3))
-                        filas_nivel.append((fila_ejemplos("Álgebra avanzada:", EJEMPLOS_DIVISION, usar_ejemplo), 3))
-                        filas_nivel.append((fila_ejemplos("Cálculo:", EJEMPLOS_CALCULO, usar_ejemplo), 4))
-                        filas_nivel.append((fila_ejemplos("A mano:", EJEMPLOS_COLUMNAS,
-                                                          lambda t: usar_ejemplo(t, columnas=True)), 1))
+                        with ui.element("details").classes("detalle-opcional ejemplos-plegados"):
+                            _html("Ver ejemplos de ejercicios", tag="summary")
+                            filas_nivel.append((fila_ejemplos("Prueba con:", EJEMPLOS, usar_ejemplo), 1))
+                            filas_nivel.append((fila_ejemplos("Ecuaciones:", EJEMPLOS_ECUACIONES, usar_ejemplo), 2))
+                            filas_nivel.append((fila_ejemplos("Sistemas:", EJEMPLOS_SISTEMAS, usar_ejemplo), 2))
+                            filas_nivel.append((fila_ejemplos("Desigualdades:", EJEMPLOS_DESIGUALDADES, usar_ejemplo), 2))
+                            filas_nivel.append((fila_ejemplos("Fórmulas:", EJEMPLOS_FORMULAS, usar_ejemplo), 2))
+                            filas_nivel.append((fila_ejemplos("Álgebra:", EJEMPLOS_ALGEBRA, usar_ejemplo), 3))
+                            filas_nivel.append((fila_ejemplos("Factorizar:", EJEMPLOS_FACTORIZAR, usar_ejemplo), 3))
+                            filas_nivel.append((fila_ejemplos("Fracciones:", EJEMPLOS_FRACCIONES, usar_ejemplo), 3))
+                            filas_nivel.append((fila_ejemplos("Raíces:", EJEMPLOS_RAICES, usar_ejemplo), 3))
+                            filas_nivel.append((fila_ejemplos("Álgebra avanzada:", EJEMPLOS_DIVISION, usar_ejemplo), 3))
+                            filas_nivel.append((fila_ejemplos("Cálculo:", EJEMPLOS_CALCULO, usar_ejemplo), 4))
+                            filas_nivel.append((fila_ejemplos("A mano:", EJEMPLOS_COLUMNAS,
+                                                              lambda t: usar_ejemplo(t, columnas=True)), 1))
 
-                        # aria-live: el lector de pantalla anuncia el resultado cuando aparece
-                        zona = ui.element("div").classes("zona").props('aria-live="polite"')
                     with ui.tab_panel(pestana_formulas):
                         _formulario()
                     with ui.tab_panel(pestana_practica):

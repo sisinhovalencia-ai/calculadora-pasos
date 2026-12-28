@@ -20,7 +20,7 @@ async def test_resuelve_con_enter(user: User):
     user.find(marker="entrada-calculadora").type("2 + 3 × 4").trigger("keydown.enter")
     await user.should_see("Resultado")
     await user.should_see("Multiplicamos")
-    await user.should_see("¿Por qué ahora?")
+    await user.should_see("¿Por qué se hace este paso?")
 
 
 async def test_boton_resolver(user: User):

@@ -389,6 +389,35 @@ body, body.body--light, body.body--dark {
 .final-valor { border-bottom-color: var(--green); }
 .final-valor math { color: var(--navy); }
 .final-etq { color: #53677E; font-weight: 600; }
+.final-destacado {
+  margin: 16px 0 8px;
+  padding: 14px 16px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 10px;
+  background: #F1F9F4;
+  border: 1px solid #B9DFC8;
+  border-radius: 12px;
+}
+.final-destacado .final-marca { color: var(--green); }
+.final-destacado .final-valor { border-bottom-width: 3px; }
+.final-destacado .final-decimal { margin-top: 8px; }
+.detalle-opcional > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 8px 0;
+}
+.panel-motor .detalle-opcional > summary { color: var(--sky); }
+.ejemplos-plegados {
+  margin-top: 16px;
+  border-top: 1px solid var(--linea);
+  color: var(--navy);
+}
+.procedimiento-titulo {
+  margin: 18px 0 0;
+  color: var(--navy);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
 .panel-guia { padding-bottom: 18px; }
 .guia-paso { display: flex; gap: 11px; align-items: flex-start; margin-top: 19px; }
 .guia-paso > span { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 9px; background: #8EC5F526; color: var(--sky); font: 700 .68rem 'Montserrat', sans-serif; }
